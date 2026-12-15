@@ -1,0 +1,60 @@
+#全局项目设定
+cmake_minimum_required(VERSION 3.16)
+project(cpp_mprpc LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+find_package(Threads REQUIRED) #查找系统线程库
+
+#定位装在~/.local里面的Protobuf
+set(LOCAL_PREFIX "$ENV{HOME}/.local")#读取环境变量HOME，拼出无suduo安装前缀/home/wsh/.local
+#去～./local/lib或lib64下找libprotobuf.so，找不到就REQUIRED报错
+find_library(PROTOBUF_LIB NAMES protobuf HINTS "${LOCAL_PREFIX}/lib" "${LOCAL_PREFIX}/lib64" REQUIRED)
+#去～/lib.local/include下找google/protobuf/service.h所在的头文件根目录
+find_path(PROTOBUF_INC NAMES google/protobuf/service.h HINTS "${LOCAL_PREFIX}/include" REQUIRED)
+#从完整路径 /home/wsh/.local/lib/libprotobuf.so 截取出目录 /home/wsh/.local/lib（给下面 RPATH 用
+get_filename_component(PROTOBUF_LIB_DIR "${PROTOBUF_LIB}" DIRECTORY)
+
+#编译第一层静态库
+#把 protoc 自动生成的两个 .pb.cc 打包成静态库 build/libmprpc_proto.a
+add_library(mprpc_proto STATIC
+    proto/rpc_header.pb.cc
+    proto/user.pb.cc
+)
+#  PUBLIC 暴露 proto/ 和 Protobuf 头文件目录（凡是链接 mprpc_proto 的都能直接 #include "user.pb.h"）
+target_include_directories(mprpc_proto PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/proto
+    ${PROTOBUF_INC}
+)
+#PUBLIC 传递 libprotobuf.so 和 -pthread
+target_link_libraries(mprpc_proto PUBLIC ${PROTOBUF_LIB} Threads::Threads)
+set_target_properties(mprpc_proto PROPERTIES
+    INTERFACE_LINK_OPTIONS "-Wl,-rpath,${PROTOBUF_LIB_DIR}"
+)
+
+#把我们手写的框架源码编成一个“静态库” libmprpc_core.a
+#核心RPC框架静态库(后续新增的controller.cc/rpc_provider.cc等都在这里)
+add_library(mprpc_core STATIC
+    src/codec.cc
+    src/controller.cc
+    src/rpc_provider.cc
+)
+
+#告诉编译器去哪里找头文件，CMAKE_CURRENT_BINARY_DIR是CMake内置变量，自动展开为当前CMakeLists.txt所在目录
+target_include_directories(mprpc_core PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+# 让mprpc_core依赖前面编好的Protobuf静态库mprpc_proto
+target_link_libraries(mprpc_core PUBLIC mprpc_proto)
+
+#只在编译mprpc_core自己的源码(src/codec.cc等)时开启严格告警检查
+#用PRIVATE:不强制嫁给外面等测试程序
+target_compile_options(mprpc_core PRIVATE -Wall -Wextra -Wpedantic)
+
+#声明生产前面的可执行文件build/test_codec,源码是test/test_code.cc
+add_executable(test_codec test/test_codec.cc)
+
+#让test_codec 链接mprpc_core
+target_link_libraries(test_codec PRIVATE mprpc_core)

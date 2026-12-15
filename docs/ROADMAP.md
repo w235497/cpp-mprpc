@@ -55,10 +55,10 @@ flowchart TD
 
 - [x] 第 1 关：环境配置、`rpc_header.proto` / `user.proto` 与 `CMakeLists.txt`
 - [x] 第 2 关：`include/codec.h` 与 `Codec::Encode` 二进制打包
-- [ ] 第 3 关：`Codec::Decode` 拆包（粘包 / 半包 / 无符号下溢 / 128MiB 拦截）
-- [ ] 第 4 关：`test/test_codec.cc` 协议单元测试
-- [ ] 第 5 关：`MprpcController` 错误与超时状态管理
-- [ ] 第 6 关：`RpcProvider::NotifyService` 服务与方法描述符注册
+- [x] 第 3 关：`Codec::Decode` 拆包（粘包 / 半包 / 无符号下溢 / 128MiB 拦截）
+- [x] 第 4 关：`test/test_codec.cc` 协议单元测试
+- [x] 第 5 关：`MprpcController` 错误与超时状态管理
+- [x] 第 6 关：`RpcProvider::NotifyService` 服务与方法描述符注册
 - [ ] 第 7 关：`RpcProvider::Dispatch` Protobuf 反射动态路由
 - [ ] 第 8 关：`test/test_dispatch.cc` 离线端到端反射单测
 - [ ] 第 9 关：RAII `Socket` 封装（非阻塞、`SO_REUSEADDR`）

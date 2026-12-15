@@ -1,0 +1,19 @@
+//声明使用Protobuf第三代语法
+syntax = "proto3";
+
+//命名空间声明：protoc 翻译成 C++ 后，会自动把里面的类包进 namespace mprpc { ... }
+//    防止和别人项目里的同名类冲突
+package mprpc;
+
+// 3. message 对应 C++ 里的一个 class（继承自 google::protobuf::Message）
+message RpcHeader {
+    //    ★ 为什么用 bytes 而不用 string？（面试常问！）
+    //    Protobuf 的 string 每次解析都会额外做 UTF-8 合法性校验，而 bytes 存原始字节不做校验，速度更快！
+    //    ★ 注意 "= 1" 不是赋初始值 1！它是二进制编码里的“字段编号 Tag”
+    bytes service_name = 1;
+    // 5. 方法名，例如 "Login"，字段编号 2
+    bytes method_name = 2;
+    // 6. 紧跟在 Header 后面的业务参数（如 LoginRequest）序列化后占多少字节，字段编号 3
+    //    为什么用 uint32？长度不可能是负数，且 Protobuf 会用 Varint 变长编码（小数字只占 1 字节）
+    uint32 args_size = 3;
+}

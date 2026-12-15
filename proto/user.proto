@@ -1,0 +1,32 @@
+// 1. 同样使用 proto3 语法
+syntax = "proto3";
+
+// 2. 翻译成 C++ 里的 namespace demo { ... }
+package demo;
+
+// 3. ★ 最关键的开关！默认 proto3 只生成数据类(message)，不生成 RPC 服务类(service)
+//    加上这行，protoc 才会额外生成服务端基类 UserServiceRpc 和客户端代理 UserServiceRpc_Stub
+option cc_generic_services = true;
+
+// 4. 通用错误码消息：用来告诉客户端这次登录成功(0)还是失败(非0)及原因
+message ResultCode {
+    int32 errcode = 1;
+    bytes errmsg = 2;
+}
+
+// 5. 登录请求参数（客户端发给服务端的“入参”）
+message LoginRequest {
+    bytes name = 1;
+    bytes pwd = 2;
+}
+
+// 6. 登录响应结果（服务端返回给客户端的“出参”）
+message LoginResponse {
+    ResultCode result = 1;
+    bool success = 2;
+}
+
+// 7. 定义 RPC 服务接口（相当于 C++ 里的抽象基类，声明远端有哪些函数可以被调用）
+service UserServiceRpc {
+    rpc Login(LoginRequest) returns(LoginResponse);
+}
