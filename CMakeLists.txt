@@ -47,6 +47,8 @@ target_include_directories(mprpc_core PUBLIC
 )
 
 # 让mprpc_core依赖前面编好的Protobuf静态库mprpc_proto
+add_executable(test_dispatch test/test_dispatch.cc)
+target_link_libraries(test_dispatch PRIVATE mprpc_core)
 target_link_libraries(mprpc_core PUBLIC mprpc_proto)
 
 #只在编译mprpc_core自己的源码(src/codec.cc等)时开启严格告警检查
