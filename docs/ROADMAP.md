@@ -59,10 +59,10 @@ flowchart TD
 - [x] 第 4 关：`test/test_codec.cc` 协议单元测试
 - [x] 第 5 关：`MprpcController` 错误与超时状态管理
 - [x] 第 6 关：`RpcProvider::NotifyService` 服务与方法描述符注册
-- [ ] 第 7 关：`RpcProvider::Dispatch` Protobuf 反射动态路由
-- [ ] 第 8 关：`test/test_dispatch.cc` 离线端到端反射单测
-- [ ] 第 9 关：RAII `Socket` 封装（非阻塞、`SO_REUSEADDR`）
-- [ ] 第 10 关：单线程 `epoll` 服务端收发循环
+- [x] 第 7 关：`RpcProvider::Dispatch` Protobuf 反射动态路由
+- [x] 第 8 关：`test/test_dispatch.cc` 离线端到端反射单测
+- [x] 第 9 关：RAII `Socket` 封装（非阻塞、`SO_REUSEADDR`）
+- [x] 第 10 关：单线程 `epoll` 服务端收发循环
 - [ ] 第 11 关：服务端有界 Worker 线程池（I/O 与计算分离）
 - [ ] 第 12 关：`test/user_server.cc` 服务端启动
 - [ ] 第 13 关：客户端 `SendAll`/`RecvExact` + `poll` 精准超时 + `EINTR`/`EAGAIN`

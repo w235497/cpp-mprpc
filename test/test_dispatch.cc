@@ -1,3 +1,7 @@
+// 本测试在 assert 中执行编解码和分发，Release 构建也必须保留这些调用。
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "codec.h"
 #include "rpc_provider.h"
 #include "user.pb.h"
@@ -37,7 +41,7 @@ class UserService: public demo::UserServiceRpc//定义真正的业务类 UserSer
                 response->mutable_result()->set_errcode(1);
                 //写入错误提示
                 response->mutable_result()->set_errmsg("invalid username or password");
-                //设置顶层布尔字段success = true
+                //设置顶层布尔字段success = false，表示登录被拒绝
                 response->set_success(false);
             }
 
@@ -102,14 +106,44 @@ int main()
         //解包响应并断言:登陆必须成功（true）,且错误码必须为0
         demo::LoginResponse resp = UnpackLoginResponse(resp_frame);
         assert(resp.success() == true && resp.result().errcode() == 0);
-        // [第82行] 打印通过提示
+        // 打印通过提示
         std::cout << "[PASS] 场景 1 正确登录: " << resp.result().errmsg() << "\n";
     }
 
-    // [第86-100行] 场景 2 逻辑与场景 1 完全对称，只是把密码改成 "wrong"，
+    // 场景 2 逻辑与场景 1 完全对称，只是把密码改成 "wrong"，
     //              验证最终断言 resp.success() == false && resp.result().errcode() == 1
+    {
+        // 1. 单独创建请求，避免沿用场景 1 的对象和结果。
+        demo::LoginRequest req;
+        // 2. 保持用户名正确，只改变密码，隔离失败原因。
+        req.set_name("weisihao");
+        // 3. 使用测试用的错误密码，命中 Login 的失败分支。
+        req.set_pwd("wrong");
+        // 4. args 保存序列化后的二进制参数。
+        std::string args;
+        // 5. 验证参数能正常编码，排除序列化失败。
+        assert(req.SerializeToString(&args));
+        // 6. 与正确登录使用相同的服务名、方法名和帧格式。
+        std::string wire = Codec::Encode("UserServiceRpc", "Login", args);
+        // 7. frame 接收拆包得到的服务名、方法名和参数。
+        RpcFrame frame;
+        // 8. 密码错不影响协议格式，拆包仍应成功。
+        assert(Codec::Decode(wire, frame) == DecodeStatus::kOk);
+        // 9. 分开存放 RPC 响应帧和框架错误。
+        std::string resp_frame, err_msg;
+        // 10. RPC 应正常完成，不能把分发失败当作密码错误。
+        assert(provider.Dispatch(frame, resp_frame, err_msg));
+        // 11. 模拟客户端，校验长度并还原响应对象。
+        demo::LoginResponse resp = UnpackLoginResponse(resp_frame);
+        // 12. 确认业务拒绝登录，且返回约定的错误码 1。
+        assert(!resp.success() && resp.result().errcode() == 1);
+        // 13. 确认失败原因也通过响应帧传回了客户端。
+        assert(resp.result().errmsg() == "invalid username or password");
+        // 14. 所有检查通过后，才输出这个场景的通过提示。
+        std::cout << "[PASS] 场景 2 错误密码: " << resp.result().errmsg() << "\n";
+    }
 
-    // [第103-108行] 场景 3：用 C++11 聚合初始化直接造一个方法名乱填的 RpcFrame
+    // 场景 3：用 C++11 聚合初始化直接造一个方法名乱填的 RpcFrame
     {
         RpcFrame bad_frame{"UserServiceRpc", "NoSuchMethod", ""};
         std::string resp_frame, err_msg;

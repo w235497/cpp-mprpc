@@ -39,6 +39,8 @@ add_library(mprpc_core STATIC
     src/codec.cc
     src/controller.cc
     src/rpc_provider.cc
+    src/socket.cc
+    src/rpc_server.cc
 )
 
 #告诉编译器去哪里找头文件，CMAKE_CURRENT_BINARY_DIR是CMake内置变量，自动展开为当前CMakeLists.txt所在目录
