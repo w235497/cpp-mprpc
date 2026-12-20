@@ -63,9 +63,9 @@ flowchart TD
 - [x] 第 8 关：`test/test_dispatch.cc` 离线端到端反射单测
 - [x] 第 9 关：RAII `Socket` 封装（非阻塞、`SO_REUSEADDR`）
 - [x] 第 10 关：单线程 `epoll` 服务端收发循环
-- [ ] 第 11 关：服务端有界 Worker 线程池（I/O 与计算分离）
-- [ ] 第 12 关：`test/user_server.cc` 服务端启动
-- [ ] 第 13 关：客户端 `SendAll`/`RecvExact` + `poll` 精准超时 + `EINTR`/`EAGAIN`
+- [x] 第 11 关：服务端有界 Worker 线程池（I/O 与计算分离）
+- [x] 第 12 关：`test/user_server.cc` 服务端启动
+- [x] 第 13 关：客户端 `SendAll`/`RecvExact` + `poll` 精准超时 + `EINTR`/`EAGAIN`
 - [ ] 第 14 关：`MprpcChannel::CallMethod` 同步调用闭环
 - [ ] 第 15 关：`test/user_client.cc` 跨进程联调 `Login`
 - [ ] 第 16 关：超时与断连异常边界测试

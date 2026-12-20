@@ -25,8 +25,8 @@ add_library(mprpc_proto STATIC
 #  PUBLIC 暴露 proto/ 和 Protobuf 头文件目录（凡是链接 mprpc_proto 的都能直接 #include "user.pb.h"）
 target_include_directories(mprpc_proto PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/proto
-    ${PROTOBUF_INC}
 )
+target_include_directories(mprpc_proto SYSTEM PUBLIC ${PROTOBUF_INC})
 #PUBLIC 传递 libprotobuf.so 和 -pthread
 target_link_libraries(mprpc_proto PUBLIC ${PROTOBUF_LIB} Threads::Threads)
 set_target_properties(mprpc_proto PROPERTIES
@@ -41,6 +41,8 @@ add_library(mprpc_core STATIC
     src/rpc_provider.cc
     src/socket.cc
     src/rpc_server.cc
+    src/worker_pool.cc
+    src/client_io.cc
 )
 
 #告诉编译器去哪里找头文件，CMAKE_CURRENT_BINARY_DIR是CMake内置变量，自动展开为当前CMakeLists.txt所在目录
@@ -62,3 +64,14 @@ add_executable(test_codec test/test_codec.cc)
 
 #让test_codec 链接mprpc_core
 target_link_libraries(test_codec PRIVATE mprpc_core)
+
+# 第 11 关：构建时真正链接 RpcServer，避免只跑离线测试漏掉依赖。
+enable_testing()
+add_test(NAME codec COMMAND test_codec)
+add_test(NAME dispatch COMMAND test_dispatch)
+add_executable(test_rpc_server test/test_rpc_server.cc)
+target_link_libraries(test_rpc_server PRIVATE mprpc_core)
+add_test(NAME rpc_server COMMAND test_rpc_server)
+set_tests_properties(rpc_server PROPERTIES TIMEOUT 20)
+add_executable(user_server test/user_server.cc)#编译服务端可执行程序
+target_link_libraries(user_server PRIVATE mprpc_core)#链接RPC核心框架库
