@@ -3,6 +3,8 @@
 #undef NDEBUG
 #endif
 #include "rpc_server.h"
+#include "controller.h"
+#include "mprpc_channel.h"
 #include "user.pb.h"
 #include <arpa/inet.h>
 #include <dirent.h>
@@ -208,6 +210,20 @@ namespace
         for (int i = 0; i < 100; ++i)
             Expect(b.Fd(), std::to_string(i));
         std::cout << "[PASS] split frame, large frame, 100 ordered replies\n";
+
+        // 让构建和回归测试都经过真实的 Channel。复用控制器，验证失败后能恢复。
+        MprpcChannel channel("127.0.0.1", port);
+        demo::UserServiceRpc_Stub stub(&channel);
+        MprpcController ctl;
+        demo::LoginRequest req;
+        demo::LoginResponse resp;
+        req.set_name("Throw");
+        stub.Login(&ctl, &req, &resp, nullptr);
+        assert(ctl.Failed() && ctl.ErrorText() == "read length after 0 bytes: peer closed");
+        req.set_name("ChannelOK");
+        stub.Login(&ctl, &req, &resp, nullptr);
+        assert(!ctl.Failed() && resp.success() && resp.result().errmsg() == "ChannelOK");
+        std::cout << "[PASS] channel reports EOF and recovers on next call\n";
 
         Socket bad = Connect(port);
         Send(bad.Fd(), Request("Throw"));

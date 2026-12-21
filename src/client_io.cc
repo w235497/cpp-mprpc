@@ -3,6 +3,7 @@
 #include <climits>
 #include <poll.h>
 #include <sys/socket.h>
+#include <arpa/inet.h>
 
 namespace mprpc
 {
@@ -98,5 +99,37 @@ namespace mprpc
                 return {IoStatus::kError,offset,err};//返回系统错误
         }
         return {IoStatus::kOk,offset,0};//已经准确收到指定长度的数据
+    }
+
+    int ConnectUntil(int fd,const std::string& ip,std::uint16_t port,Deadline end)//建立截止时间限制的TCP连接
+    {
+        sockaddr_in addr{};//创建并清零IPV4地址结构体
+        addr.sin_family = AF_INET;//指定IPV4
+        addr.sin_port = htons(port);//端口转换成网络字节序
+
+        if(::inet_pton(AF_INET,ip.c_str(),&addr.sin_addr)!= 1) //将字符串ip转换为二进制IPV4地址
+            return EINVAL;//地址格式错误，直接返回
+        if(IoClock::now() >= end)//检查是否已经超过截止时间
+            return ETIMEDOUT; //超时则不再发起连接
+        if(::connect(fd,reinterpret_cast<const sockaddr*>(&addr),sizeof(addr)) == 0)//发起TCP连接
+            return 0;//立即连接成功
+        const int err = errno; //保存connect的错误码
+
+        if(err != EINPROGRESS && err != EINTR) //判断是否需要继续等待连接结果
+            return err; //明确失败，返回系统错误码
+
+        const int wait_err = WaitReady(fd,POLLOUT,end);//等待连接完成或者超时
+
+        if(wait_err != 0) //检查等待过程中是否出现错误
+            return wait_err; //返回超时或其他错误码
+
+        int so_error = 0; //准备保存最终连接结果
+
+        socklen_t len = sizeof(so_error); //保存错误码缓冲区大小
+
+        if(::getsockopt(fd,SOL_SOCKET,SO_ERROR,&so_error,&len) < 0)//读取Socket最终错误状态
+            return errno; //查询本身失败
+
+        return so_error;//
     }
 }

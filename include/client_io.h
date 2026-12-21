@@ -2,6 +2,9 @@
 #include <chrono>
 #include <cstddef>
 #include <string_view>
+#include <cstdint>
+#include <string>
+#include <netinet/in.h>
 
 namespace mprpc
 {
@@ -18,5 +21,5 @@ namespace mprpc
 
     IoResult SendAll(int fd,std::string_view data,Deadline end);//完整发送
     IoResult RecvExact(int fd,void* dst,std::size_t size,Deadline end);//定长接收
-
+    int ConnectUntil(int fd,const std::string& ip,std::uint16_t port,Deadline end);//在截至时间前完成非阻塞TCP连接
 }

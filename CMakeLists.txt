@@ -43,6 +43,7 @@ add_library(mprpc_core STATIC
     src/rpc_server.cc
     src/worker_pool.cc
     src/client_io.cc
+    src/mprpc_channel.cc
 )
 
 #告诉编译器去哪里找头文件，CMAKE_CURRENT_BINARY_DIR是CMake内置变量，自动展开为当前CMakeLists.txt所在目录
@@ -75,3 +76,5 @@ add_test(NAME rpc_server COMMAND test_rpc_server)
 set_tests_properties(rpc_server PROPERTIES TIMEOUT 20)
 add_executable(user_server test/user_server.cc)#编译服务端可执行程序
 target_link_libraries(user_server PRIVATE mprpc_core)#链接RPC核心框架库
+add_executable(user_client test/user_client.cc) #将客户端源码编译为可执行程序
+target_link_libraries(user_client PRIVATE mprpc_core) #链接RPC核心静态库

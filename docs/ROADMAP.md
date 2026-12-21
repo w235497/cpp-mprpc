@@ -66,8 +66,8 @@ flowchart TD
 - [x] 第 11 关：服务端有界 Worker 线程池（I/O 与计算分离）
 - [x] 第 12 关：`test/user_server.cc` 服务端启动
 - [x] 第 13 关：客户端 `SendAll`/`RecvExact` + `poll` 精准超时 + `EINTR`/`EAGAIN`
-- [ ] 第 14 关：`MprpcChannel::CallMethod` 同步调用闭环
-- [ ] 第 15 关：`test/user_client.cc` 跨进程联调 `Login`
+- [x] 第 14 关：`MprpcChannel::CallMethod` 同步调用闭环
+- [x] 第 15 关：`test/user_client.cc` 跨进程联调 `Login`
 - [ ] 第 16 关：超时与断连异常边界测试
 - [ ] 第 17 关：短连接压测基线（QPS / P50 / P99）
 - [ ] 第 18 关：长连接复用 / 连接池
