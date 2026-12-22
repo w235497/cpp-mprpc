@@ -2,6 +2,7 @@
 #include <google/protobuf/service.h>
 #include <cstdint>
 #include <string>
+#include "connection_pool.h"
 
 namespace mprpc
 {
@@ -21,5 +22,6 @@ namespace mprpc
         private:
             std::string _ip; //保存目标服务器IP
             std::uint16_t _port; //保存目标服务器端口
+            ConnectionPool _pool; // 当前Channel独立管理目标服务器的连接池
     };
 }

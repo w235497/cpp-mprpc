@@ -84,3 +84,9 @@ add_test(NAME channel_errors COMMAND test_channel_errors) # 83：注册到CTest
 set_tests_properties(channel_errors PROPERTIES TIMEOUT 20) # 84：整个测试最多运行20秒
 add_executable(bench_rpc test/bench_rpc.cc) # 85：创建RPC性能压测程序
 target_link_libraries(bench_rpc PRIVATE mprpc_core) # 86：链接核心RPC框架
+
+# 第 18 关：连接池容量、等待超时、坏连接淘汰与正常响应后的连接复用
+add_executable(test_connection_pool test/test_connection_pool.cc)
+target_link_libraries(test_connection_pool PRIVATE mprpc_core)
+add_test(NAME connection_pool COMMAND test_connection_pool)
+set_tests_properties(connection_pool PROPERTIES TIMEOUT 15)

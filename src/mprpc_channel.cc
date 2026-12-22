@@ -25,7 +25,7 @@ namespace mprpc
         }
 
         //完成一次完整的 RPC 网络往返
-        std::string Exchange(const std::string& ip,std::uint16_t port, //目标服务器地址和端口
+        std::string Exchange(ConnectionPool& pool,const std::string& ip,std::uint16_t port, //目标服务器地址和端口
                              const google::protobuf::MethodDescriptor* method, //远程方法描述符
                              const google::protobuf::Message* request, //调用者传入的请求对象
                              google::protobuf::Message* response,Deadline end) //响应对象和统一截止时间
@@ -40,15 +40,26 @@ namespace mprpc
             if(frame.size() > sizeof(std::uint32_t) + kMaxFrameSize)//检查完整的帧长度
                 return "request frame too large";//拒绝超过协议限制的请求帧
 
-            //创建Socket并且建立连接
-            Socket sock = Socket::CreateTcp();//创建一个由RAII管理的TCP Socket
-            if(!sock.Valid() || !sock.SetNonBlocking())//检查创建结果并非阻塞
-                return std::generic_category().message(errno);//返回具体系统错误
-            const int fd = sock.Fd();//获取Socket内部管理的文件描述符
-            const int err = ConnectUntil(fd,ip,port,end);//在统一截止时间内建立连接
-            if(err != 0) //判断连接是否失败
-                return  err == ETIMEDOUT ? "connect timeout" : "connect: " + std::generic_category().message(err);//返回具体连接错误
+            ConnectionPool::Lease lease(pool,end);//尝试借用一个连接名额
+            if(!lease.Acquired())//检查是否借用成功
+                return "pool timeout";//等待连接超时
 
+            Socket& sock = lease.Get();//取得当前独占Socket到引用
+
+            if(!sock.Valid())//尚未建立连接，需要创建
+            {
+                //创建Socket并且连接
+                sock = Socket::CreateTcp();//创意一个由RAII管理的TCP Socket
+                if(!sock.Valid() || !sock.SetNonBlocking()) // 检查创建结果并设置非阻塞
+                    return std::generic_category().message(errno); //返回具体系统错误
+
+                const int err = ConnectUntil(sock.Fd(),ip,port,end); //在统一截止时间内建立连接
+
+                if(err != 0) // 判断连接是否失败
+                    return err == ETIMEDOUT ? "connect timeout" : "connect: " + std::generic_category().message(err); // 11：返回具体连接错误
+            }
+
+            const int fd = sock.Fd();//新建和复用连接共用下面的收发流程
             //发送完整的51字节（本次登录示例，实际长度由 frame.size() 决定）
             auto r = SendAll(fd,frame,end);//在截止时间内完整的发送请求帧
             if(r.status != IoStatus::kOk)//判断是否全部发送成功
@@ -70,8 +81,9 @@ namespace mprpc
                 return IoError("read body",r);//返回接收响应正文时的错误信息
             if(!response->ParseFromString(body))//把二进制正文反序列化到响应对象
                 return "parse response failed";//响应格式异常，反序列化失败
+            lease.MarkReusable();//完整接收并成功解析后才能安全复用，即使业务登录失败
             return {};//返回空字符串，表示RPC通信和解析成功
-        }//Exchange函数结束，Socket自动析构
+        }//Exchange函数结束，Socket自动析构前由Lease归还连接或关闭坏连接
     }//匿名命名空间结束
 
     /*
@@ -104,7 +116,7 @@ namespace mprpc
         const auto* ctl = dynamic_cast<const MprpcController*>(controller);//尝试获取自定义控制器
         const int ms = ctl ? ctl->TimeoutMs() : 3000;//获取超时配置 默认3000ms
         const auto end = IoClock::now() + std::chrono::milliseconds(ms);//计算统一截止时间
-        const auto error = Exchange(_ip,_port,method,request,response,end);//完成一次同步RPC网络通信
+        const auto error = Exchange(_pool,_ip,_port,method,request,response,end);//完成一次同步RPC网络通信
         if(!error.empty())//判断本次通信是否失败
             controller->SetFailed(error);//把错误原因记录到控制器
         if(done)//检查调用者是否传入完成回调
