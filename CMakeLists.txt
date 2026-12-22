@@ -78,3 +78,9 @@ add_executable(user_server test/user_server.cc)#编译服务端可执行程序
 target_link_libraries(user_server PRIVATE mprpc_core)#链接RPC核心框架库
 add_executable(user_client test/user_client.cc) #将客户端源码编译为可执行程序
 target_link_libraries(user_client PRIVATE mprpc_core) #链接RPC核心静态库
+add_executable(test_channel_errors test/test_channel_errors.cc) # 81：创建异常测试可执行程序
+target_link_libraries(test_channel_errors PRIVATE mprpc_core) # 82：链接RPC核心库
+add_test(NAME channel_errors COMMAND test_channel_errors) # 83：注册到CTest
+set_tests_properties(channel_errors PROPERTIES TIMEOUT 20) # 84：整个测试最多运行20秒
+add_executable(bench_rpc test/bench_rpc.cc) # 85：创建RPC性能压测程序
+target_link_libraries(bench_rpc PRIVATE mprpc_core) # 86：链接核心RPC框架

@@ -68,8 +68,8 @@ flowchart TD
 - [x] 第 13 关：客户端 `SendAll`/`RecvExact` + `poll` 精准超时 + `EINTR`/`EAGAIN`
 - [x] 第 14 关：`MprpcChannel::CallMethod` 同步调用闭环
 - [x] 第 15 关：`test/user_client.cc` 跨进程联调 `Login`
-- [ ] 第 16 关：超时与断连异常边界测试
-- [ ] 第 17 关：短连接压测基线（QPS / P50 / P99）
+- [x] 第 16 关：超时与断连异常边界测试
+- [x] 第 17 关：短连接压测基线（QPS / P50 / P99）
 - [ ] 第 18 关：长连接复用 / 连接池
 - [ ] 第 19 关：有限次超时重试 + 指数退避
 - [ ] 第 20 关：客户端异步线程池 + `std::future` / `done` 回调
