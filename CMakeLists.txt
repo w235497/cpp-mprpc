@@ -106,3 +106,11 @@ add_executable(test_nodes test/test_nodes.cc)
 target_link_libraries(test_nodes PRIVATE mprpc_core)
 add_test(NAME nodes COMMAND test_nodes)
 set_tests_properties(nodes PROPERTIES TIMEOUT 15)
+
+# 第 22 关：同一套框架源码独立构建压测程序，开关与计时不进入正式库。
+get_target_property(BENCH_CORE_SOURCES mprpc_core SOURCES)
+add_executable(bench_ab test/bench_ab.cc ${BENCH_CORE_SOURCES})
+target_link_libraries(bench_ab PRIVATE mprpc_proto)
+target_include_directories(bench_ab PRIVATE include test)
+target_compile_definitions(bench_ab PRIVATE MPRPC_BENCHMARK)
+target_compile_options(bench_ab PRIVATE -Wall -Wextra -Wpedantic)

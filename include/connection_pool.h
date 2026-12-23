@@ -2,6 +2,9 @@
 #include "client_io.h"
 #include "socket.h"
 #include <array>
+#ifdef MPRPC_BENCHMARK
+#include "bench_probe.h"
+#endif
 #include <condition_variable>
 #include <cstddef>
 #include <mutex>
@@ -12,8 +15,14 @@ namespace mprpc
     class ConnectionPool
     {
         private:
+#ifdef MPRPC_BENCHMARK
+            // 仅 bench_ab 私有构建可改变可借名额，正常框架仍固定 4 个。
+            std::array<Socket,64> _slots{};
+            std::size_t _free = bench::slots;
+#else
             std::array<Socket,4> _slots{};//保存四个Socket槽位
             std::size_t _free = _slots.size();//初始化可借名额为4
+#endif
             std::mutex _mutex;//保护数组和可借名额
             std::condition_variable _ready;//通知等待连接的线程
         public:
@@ -28,6 +37,9 @@ namespace mprpc
                     Lease(ConnectionPool& pool,Deadline end)//绑定所属连接池
                         : _pool(pool)
                     {
+#ifdef MPRPC_BENCHMARK
+                        bench::LeaseTimer timer;
+#endif
                         std::unique_lock<std::mutex> lock(_pool._mutex);//锁住共享数据
                         if(!_pool._ready.wait_until(lock,end,[this] //等待可借的名额，就是等待前面空出来槽位给这个线程
                         {
@@ -57,7 +69,11 @@ namespace mprpc
                     }
                     void MarkReusable() //标记连接可以安全归还
                     {
+#ifdef MPRPC_BENCHMARK
+                        _reusable = bench::reuse;//短连接也走同一流程，只在归还前关闭 fd
+#else
                         _reusable = true;
+#endif
                     }
 
                     ~Lease()//借用对象析构，自动归还资源
