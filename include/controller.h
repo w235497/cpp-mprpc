@@ -32,9 +32,20 @@ namespace mprpc
             void SetTimeoutMs(int timeout_ms);
             int TimeoutMs() const;
 
+            void EnableRetriesForNextIdempotentCall()//允许下一次幂等RPC进行重试
+            {
+               _retry = true; //开启重试权限
+            }
+
+            bool RetriesEnabled() const //查询是否允许重试
+            {
+                return _retry;//返回当前配置
+            }
+
         private:
             bool _failed; //是否失败
             std::string _err_text;//失败原因描述
             int _timeout_ms; //超时时间(毫秒),默认3000ms
+            bool _retry = false;//默认关闭自动重试，仅允许显示开启
     };
 }

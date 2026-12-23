@@ -90,3 +90,19 @@ add_executable(test_connection_pool test/test_connection_pool.cc)
 target_link_libraries(test_connection_pool PRIVATE mprpc_core)
 add_test(NAME connection_pool COMMAND test_connection_pool)
 set_tests_properties(connection_pool PROPERTIES TIMEOUT 15)
+
+# 第 20 关：异步客户端示例
+add_executable(async_client test/async_client.cc)
+target_link_libraries(async_client PRIVATE mprpc_core)
+
+# 真实回环 TCP 测试，检查异步并发、排队超时和队满拒绝
+add_executable(test_async_channel test/test_async_channel.cc)
+target_link_libraries(test_async_channel PRIVATE mprpc_core)
+add_test(NAME async_channel COMMAND test_async_channel)
+set_tests_properties(async_channel PROPERTIES TIMEOUT 20)
+
+# 第 21 关：用两个真实回环 TCP 节点验证负载均衡与缓存更新
+add_executable(test_nodes test/test_nodes.cc)
+target_link_libraries(test_nodes PRIVATE mprpc_core)
+add_test(NAME nodes COMMAND test_nodes)
+set_tests_properties(nodes PROPERTIES TIMEOUT 15)

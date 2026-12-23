@@ -17,10 +17,11 @@ int main()
     demo::UserServiceRpc_Stub stub(&channel);//创建客户端代理并传入Channel地址
     mprpc::MprpcController ctl;//创建本次调用使用的控制器
     ctl.SetTimeoutMs(1500);//将本次RPC网络等待预算设置为1500ms
-    demo::LoginRequest req;//创建登陆请求对象
+    demo::LoginRequest req;//创建登陆请求对象。
     req.set_name(name);//填写用户名
     req.set_pwd(pwd);//填写密码
     demo::LoginResponse resp;//创建接收服务器的响应对象
+    ctl.EnableRetriesForNextIdempotentCall();//当前示例只检查账号密码，允许本次登录重试
     stub.Login(&ctl,&req,&resp,nullptr);//发起同步RPC调用
     if(ctl.Failed())
     {

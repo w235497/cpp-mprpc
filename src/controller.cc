@@ -12,8 +12,9 @@ namespace mprpc
     //重置错误状态（保留用户设定的超时配置 _timeout_ms）
     void MprpcController::Reset()
     {
-        _failed = false;
-        _err_text.clear();
+        _failed = false;//清空失败状态
+        _err_text.clear();//清空错误信息
+        _retry = false;//清除本次重试授权
     }
 
     //返回是否失败
@@ -27,7 +28,7 @@ namespace mprpc
     {
         return _err_text;
     }
-    
+
     //记录失败原因
     void MprpcController::SetFailed(const std::string& reason)
     {

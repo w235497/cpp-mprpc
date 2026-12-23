@@ -8,6 +8,7 @@
 #include <sys/socket.h>
 #include <chrono>
 #include <iostream>
+#include <initializer_list>
 #include <string>
 #include <thread>
 
@@ -69,6 +70,69 @@ bool RunCase(const std::string& bytes,bool hold,const std::string& expected)//�
 
 }
 
+// 每个步骤表示一次 TCP 请求。hold 为 true 时服务端等待客户端超时并关闭连接。
+struct ReplyStep
+{
+    std::string bytes;
+    bool hold = false;
+};
+
+struct CountDone final : google::protobuf::Closure
+{
+    int calls = 0;
+    void Run() override { ++calls; }
+};
+
+bool RunRetryCase(const char* name, std::initializer_list<ReplyStep> steps,
+                  const std::string& expectedError, bool loginOk, int timeoutMs = 1500)
+{
+    Socket listener = Socket::CreateTcp();
+    if(!listener.BindAndListen("127.0.0.1",0))
+        return false;
+    sockaddr_in addr{};
+    socklen_t size = sizeof(addr);
+    if(::getsockname(listener.Fd(),reinterpret_cast<sockaddr*>(&addr),&size) != 0)
+        return false;
+
+    MprpcChannel channel("127.0.0.1",ntohs(addr.sin_port));
+    demo::UserServiceRpc_Stub stub(&channel);
+    demo::LoginRequest req;
+    req.set_name("weisihao");
+    req.set_pwd("123456");
+    demo::LoginResponse resp;
+    MprpcController ctl;
+    ctl.SetTimeoutMs(timeoutMs);
+    ctl.EnableRetriesForNextIdempotentCall();
+    CountDone done;
+    bool serverOk = true;
+    std::thread server([&] {
+        for(const auto& step : steps)
+        {
+            if(!ServeOnce(listener,step.bytes,step.hold))
+            {
+                serverOk = false;
+                break;
+            }
+        }
+    });
+
+    const auto start = IoClock::now();
+    stub.Login(&ctl,&req,&resp,&done);
+    const auto elapsed = IoClock::now() - start;
+    server.join();
+    // 少发一次会让 ServeOnce 超时，多发一次则监听队列还会有待接收的连接。
+    pollfd pending{listener.Fd(),POLLIN,0};
+    // 三次尝试至少包含 10ms 和 20ms 两次退避。
+    const bool waited = steps.size() != 3 || elapsed >= 30ms;
+    const bool ok = serverOk && waited && ::poll(&pending,1,0) == 0
+        && !ctl.RetriesEnabled() && ctl.TimeoutMs() == timeoutMs && done.calls == 1
+        && ctl.Failed() == !expectedError.empty() && ctl.ErrorText() == expectedError
+        && (ctl.Failed() || (resp.success() == loginOk && resp.result().errcode() == (loginOk ? 0 : 1)));
+    std::cout << (ok ? "[PASS] " : "[FAIL] ") << name << " | done=" << done.calls
+              << " | " << std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count() << " ms\n";
+    return ok;
+}
+
 int main() // 72：异常测试程序入口
 {
     const std::string header("\x00\x00\x00\x0e", 4); // 74：构造4字节网络序长度14
@@ -77,5 +141,14 @@ int main() // 72：异常测试程序入口
     ok &= RunCase(partial, false, "read body after 6 bytes: peer closed"); // 77：正文断连
     ok &= RunCase("", true, "read length after 0 bytes: timeout"); // 78：长度字段超时
     ok &= RunCase(partial, true, "read body after 6 bytes: timeout"); // 79：正文超时
+    // 4 字节网络序长度后跟 LoginResponse：success=true 或 result.errcode=1。
+    const std::string success("\x00\x00\x00\x02\x10\x01",6);
+    const std::string denied("\x00\x00\x00\x04\x0a\x02\x08\x01",8);
+    const std::string malformed("\x00\x00\x00\x01\xff",5);
+    ok &= RunRetryCase("timeout then success", {{"",true},{success}}, "", true);
+    ok &= RunRetryCase("three disconnects", {{""},{""},{""}}, "read length after 0 bytes: peer closed", false);
+    ok &= RunRetryCase("shared deadline", {{"",true},{"",true}}, "read length after 0 bytes: timeout", false, 600);
+    ok &= RunRetryCase("business failure", {{denied}}, "", false);
+    ok &= RunRetryCase("malformed after disconnect", {{""},{malformed}}, "parse response failed", false);
     return ok ? 0 : 1; // 80：全部测试通过时返回0
 }
