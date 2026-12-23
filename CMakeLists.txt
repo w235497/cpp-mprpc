@@ -114,3 +114,7 @@ target_link_libraries(bench_ab PRIVATE mprpc_proto)
 target_include_directories(bench_ab PRIVATE include test)
 target_compile_definitions(bench_ab PRIVATE MPRPC_BENCHMARK)
 target_compile_options(bench_ab PRIVATE -Wall -Wextra -Wpedantic)
+
+# 第 23 关：同一进程内逐轮检查连接、停机和析构后的 fd。
+add_test(NAME fd_lifecycle COMMAND test_rpc_server --fd-lifecycle)
+set_tests_properties(fd_lifecycle PROPERTIES TIMEOUT 30)

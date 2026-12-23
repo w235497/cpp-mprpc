@@ -16,6 +16,10 @@
 #include <chrono>
 #include <future>
 #include <iostream>
+#include <cerrno>
+#include <map>
+#include <string>
+#include <thread>
 #include <stdexcept>
 
 namespace
@@ -50,15 +54,51 @@ namespace
         }
     };
 
-    int CountFds()
+    // 比较 fd 编号及其目标，跳过 .、.. 和本次 opendir 自己打开的目录。
+    using Snapshot = std::map<int, std::string>;
+    Snapshot OpenFds()
     {
         DIR* dir = ::opendir("/proc/self/fd");
         assert(dir);
-        int n = 0;
-        while (::readdir(dir))
-            ++n;
+        Snapshot result;
+        for (;;)
+        {
+            errno = 0;
+            auto* entry = ::readdir(dir);
+            if (!entry)
+            {
+                assert(errno == 0);
+                break;
+            }
+            if (entry->d_name[0] == '.') continue;
+            const int fd = std::stoi(entry->d_name);
+            if (fd == ::dirfd(dir)) continue;
+            char target[4096];
+            const auto n = ::readlinkat(::dirfd(dir), entry->d_name, target, sizeof(target));
+            if (n < 0 && errno == ENOENT) continue; // 对端的 fd 可能刚被 I/O 线程关闭。
+            assert(n >= 0 && static_cast<std::size_t>(n) < sizeof(target));
+            result.emplace(fd, std::string(target, n));
+        }
         ::closedir(dir);
-        return n;
+        return result;
+    }
+
+    // 客户端先关闭，给 epoll 线程一点时间处理 EOF，正常回收后立即返回。
+    void ExpectFds(const Snapshot& expected)
+    {
+        const auto deadline = std::chrono::steady_clock::now() + 1s;
+        for (;;)
+        {
+            const auto current = OpenFds();
+            if (current == expected) return;
+            if (std::chrono::steady_clock::now() >= deadline)
+            {
+                for (const auto& [fd, target] : current)
+                    std::cerr << "fd=" << fd << " -> " << target << '\n';
+                assert(false && "fd snapshot did not return to baseline");
+            }
+            std::this_thread::sleep_for(1ms);
+        }
     }
 
     std::string Request(const std::string& tag)
@@ -137,7 +177,7 @@ namespace
     void TestInit()
     {
         RpcProvider provider;
-        const int before = CountFds();
+        const auto before = OpenFds();
         for (int i = 0; i < 20; ++i)
         {
             RpcServer server(provider, i % 2, (i + 1) % 2);
@@ -147,9 +187,62 @@ namespace
                 assert(false);
             }
             catch (const std::invalid_argument&) {}
-            assert(CountFds() == before);
+            assert(OpenFds() == before);
         }
         std::cout << "[PASS] invalid initialization, fd count unchanged\n";
+    }
+
+    void TestFdLifecycle()
+    {
+        const auto base = OpenFds();
+        TestService service;
+        RpcProvider provider;
+        provider.NotifyService(&service);
+        std::cout << "round,base,init,login,reuse,disconnected,stopped,destroyed\n";
+        for (int round = 1; round <= 100; ++round)
+        {
+            std::cout << round << ',' << base.size();
+            {
+                RpcServer server(provider, 2);
+                assert(server.Init("127.0.0.1", 0));
+                const auto idle = OpenFds();
+                assert(idle.size() == base.size() + 3); // listen、epoll、eventfd
+                std::cout << ',' << idle.size();
+                std::thread loop(&RpcServer::Run, &server);
+                {
+                    MprpcChannel channel("127.0.0.1", server.LocalPort());
+                    demo::UserServiceRpc_Stub stub(&channel);
+                    MprpcController ctl;
+                    demo::LoginRequest req;
+                    demo::LoginResponse resp;
+                    req.set_name("weisihao");
+                    req.set_pwd("123456");
+                    auto login = [&] {
+                        stub.Login(&ctl, &req, &resp, nullptr);
+                        assert(!ctl.Failed() && resp.success() && resp.result().errmsg() == req.name());
+                    };
+                    login();
+                    const auto live = OpenFds();
+                    assert(live.size() == idle.size() + 2); // 回环两端同属本进程
+                    std::cout << ',' << live.size();
+                    login();
+                    const auto reused = OpenFds();
+                    assert(reused == live); // 两端 socket 的 inode 也必须相同
+                    std::cout << ',' << reused.size();
+                }
+                ExpectFds(idle);
+                std::cout << ',' << idle.size();
+                server.Stop();
+                loop.join();
+                const auto stopped = OpenFds();
+                assert(stopped.size() == base.size() + 2); // epoll 和 eventfd 等析构关闭
+                std::cout << ',' << stopped.size();
+            }
+            const auto after = OpenFds();
+            assert(after == base);
+            std::cout << ',' << after.size() << '\n';
+        }
+        std::cout << "[PASS] 100 cycles, 200 logins, fd snapshots restored\n";
     }
 
     void TestNetwork(bool stop_during_request)
@@ -239,13 +332,19 @@ namespace
     }
 }
 
-int main()
+int main(int argc, char** argv)
 {
+    if (argc == 2 && std::string(argv[1]) == "--fd-lifecycle")
+    {
+        TestFdLifecycle();
+        return 0;
+    }
+    assert(argc == 1);
     TestPool();
     TestInit();
-    const int before = CountFds();
+    const auto before = OpenFds();
     TestNetwork(false);
     TestNetwork(true);
-    assert(before == CountFds());
+    assert(before == OpenFds());
     std::cout << "[PASS] server teardown, fd count unchanged\n";
 }
