@@ -76,7 +76,7 @@ flowchart TD
 - [x] 第 21 关：多节点负载均衡（轮询/随机）+ 服务列表本地缓存
 - [x] 第 22 关：保留 `test/bench_rpc.cc` 基线，新增 `test/bench_ab.cc` 对比短连接与长连接复用，扫描并发数、连接池容量和 Worker 数（Release 构建后运行 `python3 test/run_bench.py --suite full --seconds 2 --rounds 3`）
 - [x] 第 23 关：Clang ASan/LSan/UBSan 与 fd 泄漏体检（`bash test/run_sanitizers.sh`，含同进程 100 轮连接复用与停机检查）
-- [ ] 第 24 关：完善 `README.md`、架构与运行说明、压测报告和已知限制
+- [x] 第 24 关：[README](../README.md)、架构与运行说明、[压测报告](../README.md#性能实验)和已知限制
 
 ## 四、工程验收与下一阶段
 
